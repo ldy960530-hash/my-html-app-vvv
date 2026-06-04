@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>作品集倒计时</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #161618;
+    --surface2: #1e1e22;
+    --border: #2a2a30;
+    --accent: #c8a96e;
+    --accent2: #7eb8c9;
+    --text: #e8e4dc;
+    --muted: #6b6870;
+    --red: #c96e6e;
+    --green: #6ec98a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NAV */
+  .nav {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .nav-btn {
+    flex: 1; padding: 14px 0 10px;
+    background: none; border: none; cursor: pointer;
+    color: var(--muted); font-size: 11px; font-family: 'Space Mono', monospace;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: color 0.2s;
+  }
+  .nav-btn.active { color: var(--accent); }
+  .nav-icon { font-size: 18px; }
+
+  /* PAGES */
+  .page { display: none; padding: 24px 20px 100px; max-width: 430px; margin: 0 auto; }
+  .page.active { display: block; }
+
+  /* HEADER */
+  .header { margin-bottom: 28px; }
+  .header-label { font-size: 10px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; margin-bottom: 8px; }
+  .header-title { font-family: 'Noto Serif SC', serif; font-size: 22px; color: var(--text); line-height: 1.3; }
+  .header-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+  /* COUNTDOWN */
+  .countdown-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .countdown-days { font-size: 52px; font-weight: 700; color: var(--accent); line-height: 1; }
+  .countdown-label { font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: 1px; }
+  .progress-wrap { margin-top: 16px; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-bottom: 8px; }
+  .progress-track { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 3px; transition: width 0.5s ease; }
+
+  /* TODAY TASKS */
+  .section-title { font-size: 10px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 12px; }
+
+  .task-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 12px;
+    cursor: pointer; transition: border-color 0.2s;
+  }
+  .task-item:active { border-color: var(--accent); }
+  .task-item.done { opacity: 0.5; }
+  .task-check {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.2s;
+    font-size: 11px;
+  }
+  .task-item.done .task-check { background: var(--green); border-color: var(--green); color: #000; }
+  .task-text { font-size: 13px; flex: 1; line-height: 1.4; }
+  .task-item.done .task-text { text-decoration: line-through; }
+  .task-month { font-size: 10px; color: var(--accent); }
+
+  /* POMODORO */
+  .pomo-ring {
+    width: 200px; height: 200px;
+    margin: 0 auto 24px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pomo-svg { position: absolute; top: 0; left: 0; transform: rotate(-90deg); }
+  .pomo-track { fill: none; stroke: var(--surface2); stroke-width: 8; }
+  .pomo-progress { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+  .pomo-time { font-size: 38px; font-weight: 700; color: var(--text); }
+  .pomo-state { font-size: 10px; color: var(--muted); letter-spacing: 2px; position: absolute; bottom: 30px; }
+
+  .pomo-controls { display: flex; gap: 12px; justify-content: center; margin-bottom: 24px; }
+  .btn {
+    padding: 12px 24px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font-family: 'Space Mono', monospace;
+    font-size: 12px; cursor: pointer; transition: all 0.15s;
+  }
+  .btn:active { background: var(--surface2); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+  .btn.primary:active { opacity: 0.8; }
+
+  .pomo-count {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 8px;
+  }
+  .pomo-count-label { font-size: 12px; color: var(--muted); }
+  .pomo-count-val { font-size: 22px; font-weight: 700; color: var(--accent2); }
+
+  /* REVIEW */
+  .review-input {
+    width: 100%; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px; color: var(--text); font-family: 'Noto Serif SC', serif;
+    font-size: 14px; resize: none; min-height: 120px;
+    outline: none; transition: border-color 0.2s;
+  }
+  .review-input:focus { border-color: var(--accent); }
+  .review-input::placeholder { color: var(--muted); }
+
+  .io-row { display: flex; gap: 8px; margin-top: 12px; }
+  .btn-sm { padding: 10px 14px; font-size: 11px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--muted); font-family: 'Space Mono', monospace; cursor: pointer; }
+  .btn-sm:active { color: var(--text); }
+
+  /* PLAN PAGE */
+  .month-tabs { display: flex; gap: 6px; margin-bottom: 20px; overflow-x: auto; padding-bottom: 4px; }
+  .month-tab {
+    padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border);
+    background: none; color: var(--muted); font-family: 'Space Mono', monospace;
+    font-size: 11px; cursor: pointer; white-space: nowrap; transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .month-tab.active { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+
+  .add-task-row { display: flex; gap: 8px; margin-bottom: 16px; }
+  .task-input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 11px 14px; color: var(--text);
+    font-family: 'Space Mono', monospace; font-size: 12px; outline: none;
+  }
+  .task-input:focus { border-color: var(--accent); }
+  .task-input::placeholder { color: var(--muted); }
+
+  .month-progress { margin-bottom: 16px; }
+
+  /* PUNCH */
+  .punch-calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 24px; }
+  .punch-day { aspect-ratio: 1; border-radius: 6px; background: var(--surface); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); }
+  .punch-day.punched { background: var(--accent); color: #000; font-weight: 700; }
+  .punch-day.today { border: 1.5px solid var(--accent2); color: var(--accent2); }
+  .punch-day.today.punched { background: var(--accent); border-color: var(--accent); color: #000; }
+
+  .punch-btn {
+    width: 100%; padding: 18px; border-radius: 12px;
+    background: var(--surface); border: 1.5px dashed var(--border);
+    color: var(--muted); font-family: 'Space Mono', monospace; font-size: 13px;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 1px;
+  }
+  .punch-btn.done { background: linear-gradient(135deg, #1a2a1a, #1a2420); border: 1.5px solid var(--green); color: var(--green); }
+  .punch-btn:active { opacity: 0.7; }
+
+  .streak-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px 20px;
+    display: flex; justify-content: space-between;
+    align-items: center; margin-top: 12px;
+  }
+  .streak-num { font-size: 32px; font-weight: 700; color: var(--accent); }
+  .streak-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+
+  .tag { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 10px; background: var(--surface2); color: var(--muted); margin-left: auto; }
+
+  /* TOAST */
+  .toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 10px 20px; border-radius: 20px; font-size: 12px; color: var(--text);
+    transition: transform 0.3s ease; z-index: 999; white-space: nowrap;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+
+<div id="page-home" class="page active">
+  <div class="header">
+    <div class="header-label">作品集冲刺</div>
+    <div class="header-title">距离 9 月截止日</div>
+    <div class="header-sub" id="deadline-sub">计算中...</div>
+  </div>
+
+  <div class="countdown-bar">
+    <div class="countdown-days" id="days-left">—</div>
+    <div class="countdown-label">DAYS LEFT</div>
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span>6月</span><span id="progress-pct">0%</span><span>9月</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">今日任务</div>
+  <div id="today-tasks"></div>
+
+  <div class="divider"></div>
+  <div class="section-title">总进度</div>
+  <div id="overall-progress"></div>
+</div>
+
+<div id="page-plan" class="page">
+  <div class="header">
+    <div class="header-label">任务计划</div>
+    <div class="header-title">月度拆解</div>
+  </div>
+
+  <div class="month-tabs" id="month-tabs"></div>
+
+  <div class="add-task-row">
+    <input class="task-input" id="new-task-input" placeholder="添加新任务..." maxlength="50">
+    <button class="btn primary" onclick="addTask()">+</button>
+  </div>
+
+  <div id="month-tasks"></div>
+</div>
+
+<div id="page-pomo" class="page">
+  <div class="header">
+    <div class="header-label">专注工作</div>
+    <div class="header-title">番茄钟</div>
+  </div>
+
+  <div class="pomo-ring">
+    <svg class="pomo-svg" width="200" height="200" viewBox="0 0 200 200">
+      <circle class="pomo-track" cx="100" cy="100" r="88"/>
+      <circle class="pomo-progress" id="pomo-circle" cx="100" cy="100" r="88"
+        stroke-dasharray="552.9" stroke-dashoffset="0"/>
+    </svg>
+    <div class="pomo-time" id="pomo-display">25:00</div>
+    <div class="pomo-state" id="pomo-state">READY</div>
+  </div>
+
+  <div class="pomo-controls">
+    <button class="btn" onclick="resetPomo()">重置</button>
+    <button class="btn primary" id="pomo-btn" onclick="togglePomo()">开始</button>
+  </div>
+
+  <div class="pomo-count">
+    <div>
+      <div class="pomo-count-label">今日番茄</div>
+    </div>
+    <div class="pomo-count-val" id="pomo-today">0</div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="section-title">今日复盘</div>
+  <textarea class="review-input" id="review-text" placeholder="今天做了什么，卡在哪里，明天继续..." rows="5"></textarea>
+  <button class="btn" style="width:100%;margin-top:10px;" onclick="saveReview()">保存复盘</button>
+
+  <div class="divider"></div>
+  <div class="section-title">数据备份</div>
+  <div class="io-row">
+    <button class="btn-sm" onclick="exportData()" style="flex:1">导出 JSON</button>
+    <label class="btn-sm" style="flex:1;text-align:center;cursor:pointer;" for="import-file">导入 JSON</label>
+    <input type="file" id="import-file" accept=".json" onchange="importData(event)">
+  </div>
+</div>
+
+<div id="page-punch" class="page">
+  <div class="header">
+    <div class="header-label">打卡记录</div>
+    <div class="header-title">坚持就是答案</div>
+  </div>
+
+  <div class="punch-calendar" id="punch-calendar"></div>
+
+  <button class="punch-btn" id="punch-btn" onclick="doPunch()">今日打卡</button>
+
+  <div class="streak-card">
+    <div>
+      <div class="streak-num" id="streak-num">0</div>
+      <div class="streak-label">连续打卡天数</div>
+    </div>
+    <div style="text-align:right">
+      <div class="streak-num" id="total-punch" style="font-size:20px;color:var(--accent2)">0</div>
+      <div class="streak-label">本月总天数</div>
+    </div>
+  </div>
+</div>
+
+<nav class="nav">
+  <button class="nav-btn active" onclick="showPage('home',this)">
+    <span class="nav-icon">◈</span><span>首页</span>
+  </button>
+  <button class="nav-btn" onclick="showPage('plan',this)">
+    <span class="nav-icon">≋</span><span>计划</span>
+  </button>
+  <button class="nav-btn" onclick="showPage('pomo',this)">
+    <span class="nav-icon">◎</span><span>专注</span>
+  </button>
+  <button class="nav-btn" onclick="showPage('punch',this)">
+    <span class="nav-icon">✦</span><span>打卡</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+const DEADLINE = new Date('2026-09-01');
+const START = new Date('2026-06-01');
+const MONTHS = ['6月','7月','8月','9月'];
+const MONTH_KEYS = ['m6','m7','m8','m9'];
+
+let state = {
+  tasks: { m6:[], m7:[], m8:[], m9:[] },
+  punches: [],
+  pomo: { today: 0, lastDate: '' },
+  reviews: {},
+  activeMonth: 'm6'
+};
+
+function load() {
+  try {
+    const s = localStorage.getItem('portfolio_v2');
+    if (s) state = { ...state, ...JSON.parse(s) };
+  } catch(e) {}
+}
+
+function save() {
+  localStorage.setItem('portfolio_v2', JSON.stringify(state));
+}
+
+// ─── UTILS ───────────────────────────────────────────────
+function today() {
+  return new Date().toISOString().slice(0,10);
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ─── PAGE NAV ────────────────────────────────────────────
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'home') renderHome();
+  if (id === 'plan') renderPlan();
+  if (id === 'punch') renderPunch();
+  if (id === 'pomo') renderPomo();
+}
+
+// ─── HOME ────────────────────────────────────────────────
+function renderHome() {
+  const now = new Date();
+  const diff = Math.ceil((DEADLINE - now) / 86400000);
+  document.getElementById('days-left').textContent = diff > 0 ? diff : 0;
+
+  const total = DEADLINE - START;
+  const elapsed = now - START;
+  const pct = Math.min(100, Math.max(0, Math.round(elapsed / total * 100)));
+  document.getElementById('progress-pct').textContent = pct + '%';
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('deadline-sub').textContent =
+    `截止：2026 年 9 月 1 日 · 今天 ${now.getMonth()+1}/${now.getDate()}`;
+
+  // today tasks: check if any tasks are marked today
+  const todayStr = today();
+  const allTasks = Object.entries(state.tasks).flatMap(([m,tasks]) =>
+    tasks.map(t => ({...t, month: m}))
+  );
+  const todayTasks = allTasks.filter(t => !t.done).slice(0, 5);
+
+  const el = document.getElementById('today-tasks');
+  if (todayTasks.length === 0) {
+    el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:12px 0">没有待办任务 ✦</div>';
+  } else {
+    el.innerHTML = todayTasks.map(t => `
+      <div class="task-item" onclick="quickToggle('${t.month}','${t.id}')">
+        <div class="task-check"></div>
+        <div class="task-text">${t.text}</div>
+        <span class="tag">${MONTHS[MONTH_KEYS.indexOf(t.month)]}</span>
+      </div>
+    `).join('');
+  }
+
+  // overall
+  const total_tasks = allTasks.length;
+  const done_tasks = allTasks.filter(t => t.done).length;
+  const ovr = document.getElementById('overall-progress');
+  ovr.innerHTML = MONTH_KEYS.map((mk, i) => {
+    const mt = state.tasks[mk] || [];
+    const done = mt.filter(t => t.done).length;
+    const pct = mt.length ? Math.round(done/mt.length*100) : 0;
+    return `
+      <div style="margin-bottom:12px">
+        <div class="progress-label"><span>${MONTHS[i]}</span><span>${done}/${mt.length} · ${pct}%</span></div>
+        <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>`;
+  }).join('');
+}
+
+function quickToggle(month, id) {
+  const t = state.tasks[month].find(t => t.id === id);
+  if (t) { t.done = !t.done; save(); renderHome(); }
+}
+
+// ─── PLAN ────────────────────────────────────────────────
+function renderPlan() {
+  const tabs = document.getElementById('month-tabs');
+  tabs.innerHTML = MONTH_KEYS.map((mk,i) => `
+    <button class="month-tab ${mk === state.activeMonth ? 'active':''}"
+      onclick="switchMonth('${mk}',this)">${MONTHS[i]}</button>
+  `).join('');
+  renderMonthTasks();
+}
+
+function switchMonth(mk, btn) {
+  state.activeMonth = mk;
+  document.querySelectorAll('.month-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderMonthTasks();
+}
+
+function renderMonthTasks() {
+  const mk = state.activeMonth;
+  const tasks = state.tasks[mk] || [];
+  const done = tasks.filter(t => t.done).length;
+  const pct = tasks.length ? Math.round(done/tasks.length*100) : 0;
+
+  document.getElementById('month-tasks').innerHTML = `
+    <div class="progress-label"><span>进度</span><span>${done}/${tasks.length} · ${pct}%</span></div>
+    <div class="progress-track" style="margin-bottom:16px"><div class="progress-fill" style="width:${pct}%"></div></div>
+    ${tasks.length === 0 ? '<div style="color:var(--muted);font-size:12px;padding:8px 0">还没有任务，加一个吧</div>' : ''}
+    ${tasks.map(t => `
+      <div class="task-item ${t.done?'done':''}" onclick="toggleTask('${mk}','${t.id}')">
+        <div class="task-check">${t.done?'✓':''}</div>
+        <div class="task-text">${t.text}</div>
+        <button onclick="event.stopPropagation();deleteTask('${mk}','${t.id}')"
+          style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;padding:4px">×</button>
+      </div>
+    `).join('')}
+  `;
+}
+
+function addTask() {
+  const inp = document.getElementById('new-task-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  const mk = state.activeMonth;
+  state.tasks[mk].push({ id: Date.now().toString(), text, done: false });
+  inp.value = '';
+  save(); renderMonthTasks();
+  toast('已添加 ✦');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('new-task-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+});
+
+function toggleTask(mk, id) {
+  const t = state.tasks[mk].find(t => t.id === id);
+  if (t) { t.done = !t.done; save(); renderMonthTasks(); }
+}
+
+function deleteTask(mk, id) {
+  state.tasks[mk] = state.tasks[mk].filter(t => t.id !== id);
+  save(); renderMonthTasks();
+  toast('已删除');
+}
+
+// ─── POMO ────────────────────────────────────────────────
+let pomoTimer = null;
+let pomoSeconds = 25 * 60;
+let pomoRunning = false;
+const CIRCUM = 2 * Math.PI * 88;
+
+function renderPomo() {
+  checkPomoDate();
+  document.getElementById('pomo-today').textContent = state.pomo.today;
+  const rev = state.reviews[today()] || '';
+  document.getElementById('review-text').value = rev;
+  updatePomoDisplay();
+}
+
+function checkPomoDate() {
+  if (state.pomo.lastDate !== today()) {
+    state.pomo.today = 0;
+    state.pomo.lastDate = today();
+    save();
+  }
+}
+
+function updatePomoDisplay() {
+  const m = Math.floor(pomoSeconds / 60).toString().padStart(2,'0');
+  const s = (pomoSeconds % 60).toString().padStart(2,'0');
+  document.getElementById('pomo-display').textContent = `${m}:${s}`;
+  const pct = pomoSeconds / (25*60);
+  const offset = CIRCUM * pct;
+  document.getElementById('pomo-circle').style.strokeDashoffset = CIRCUM - offset;
+}
+
+function togglePomo() {
+  if (pomoRunning) {
+    clearInterval(pomoTimer);
+    pomoRunning = false;
+    document.getElementById('pomo-btn').textContent = '继续';
+    document.getElementById('pomo-state').textContent = 'PAUSED';
+  } else {
+    pomoRunning = true;
+    document.getElementById('pomo-btn').textContent = '暂停';
+    document.getElementById('pomo-state').textContent = 'FOCUS';
+    pomoTimer = setInterval(() => {
+      pomoSeconds--;
+      updatePomoDisplay();
+      if (pomoSeconds <= 0) {
+        clearInterval(pomoTimer);
+        pomoRunning = false;
+        pomoSeconds = 25 * 60;
+        state.pomo.today++;
+        state.pomo.lastDate = today();
+        save();
+        document.getElementById('pomo-today').textContent = state.pomo.today;
+        document.getElementById('pomo-btn').textContent = '开始';
+        document.getElementById('pomo-state').textContent = 'DONE ✦';
+        toast('番茄完成！+1 🍅');
+        updatePomoDisplay();
+      }
+    }, 1000);
+  }
+}
+
+function resetPomo() {
+  clearInterval(pomoTimer);
+  pomoRunning = false;
+  pomoSeconds = 25 * 60;
+  document.getElementById('pomo-btn').textContent = '开始';
+  document.getElementById('pomo-state').textContent = 'READY';
+  updatePomoDisplay();
+}
+
+function saveReview() {
+  state.reviews[today()] = document.getElementById('review-text').value;
+  save(); toast('复盘已保存 ✦');
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `portfolio-${today()}.json`;
+  a.click();
+  toast('已导出');
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      state = JSON.parse(ev.target.result);
+      save(); renderHome();
+      toast('导入成功 ✦');
+    } catch { toast('格式错误'); }
+  };
+  reader.readAsText(file);
+}
+
+// ─── PUNCH ───────────────────────────────────────────────
+function renderPunch() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const todayD = now.getDate();
+  const todayStr = today();
+
+  const cal = document.getElementById('punch-calendar');
+  let html = '';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isPunched = state.punches.includes(ds);
+    const isToday = d === todayD;
+    html += `<div class="punch-day ${isPunched?'punched':''} ${isToday?'today':''}">${d}</div>`;
+  }
+  cal.innerHTML = html;
+
+  const punchBtn = document.getElementById('punch-btn');
+  const punchedToday = state.punches.includes(todayStr);
+  punchBtn.textContent = punchedToday ? '✦ 今日已打卡' : '今日打卡';
+  punchBtn.className = 'punch-btn' + (punchedToday ? ' done' : '');
+
+  // streak
+  let streak = 0;
+  let d = new Date();
+  while (true) {
+    const ds = d.toISOString().slice(0,10);
+    if (state.punches.includes(ds)) { streak++; d.setDate(d.getDate()-1); }
+    else break;
+  }
+  document.getElementById('streak-num').textContent = streak;
+
+  const thisMonth = todayStr.slice(0,7);
+  const monthTotal = state.punches.filter(p => p.startsWith(thisMonth)).length;
+  document.getElementById('total-punch').textContent = monthTotal;
+}
+
+function doPunch() {
+  const t = today();
+  if (state.punches.includes(t)) { toast('今天已经打过卡了 ✦'); return; }
+  state.punches.push(t);
+  save(); renderPunch();
+  toast('打卡成功！坚持就是答案 ✦');
+}
+
+// ─── INIT ────────────────────────────────────────────────
+load();
+renderHome();
+
+// seed some default tasks if empty
+if (Object.values(state.tasks).every(arr => arr.length === 0)) {
+  state.tasks.m6 = [
+    { id:'1', text:'永夜蔷薇馆核心交互完善', done:false },
+    { id:'2', text:'乙女游戏AI聊天MVP立项', done:false },
+    { id:'3', text:'前端基础技能强化（React）', done:false },
+  ];
+  state.tasks.m7 = [
+    { id:'4', text:'MVP第一版跑通', done:false },
+    { id:'5', text:'堂哥分工确认+后端对接', done:false },
+    { id:'6', text:'作品集页面搭建', done:false },
+  ];
+  state.tasks.m8 = [
+    { id:'7', text:'两个项目打磨优化', done:false },
+    { id:'8', text:'作品集文案撰写', done:false },
+    { id:'9', text:'准备面试材料', done:false },
+  ];
+  state.tasks.m9 = [
+    { id:'10', text:'投递字节系岗位', done:false },
+    { id:'11', text:'作品集最终版本', done:false },
+  ];
+  save(); renderHome();
+}
+</script>
+</body>
+</html>
